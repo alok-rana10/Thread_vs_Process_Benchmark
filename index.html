@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A Linux C project comparing process and thread creation, round-trip latency, and resident memory.">
+  <meta name="theme-color" content="#101a2b">
+  <title>Thread vs Process Benchmark | OS Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172338;
+      --muted: #5a6880;
+      --paper: #f3f6fa;
+      --panel: #ffffff;
+      --line: #dce4ee;
+      --navy: #101a2b;
+      --navy-soft: #1b2940;
+      --mint: #72e0c3;
+      --blue: #a9c5ff;
+      --code: #eaf0f6;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    a:focus-visible {
+      outline: 3px solid #247a68;
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    .wrap {
+      width: min(1080px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      background: var(--navy);
+      color: #e8eef8;
+    }
+
+    .nav {
+      min-height: 72px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .brand {
+      color: #ffffff;
+      font-weight: 750;
+      letter-spacing: .02em;
+      text-decoration: none;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-links a {
+      color: #c6d1e1;
+      font-size: .92rem;
+      text-decoration: none;
+    }
+
+    .nav-links a:hover {
+      color: var(--mint);
+    }
+
+    .hero {
+      overflow: hidden;
+      position: relative;
+      background:
+        radial-gradient(ellipse at 82% 18%, rgb(114 224 195 / 16%), transparent 32%),
+        linear-gradient(135deg, var(--navy), var(--navy-soft));
+      color: #f5f8fc;
+      padding: 88px 0 84px;
+    }
+
+    .hero::after {
+      position: absolute;
+      right: -100px;
+      bottom: -240px;
+      width: 520px;
+      height: 520px;
+      border: 1px solid rgb(169 197 255 / 14%);
+      border-radius: 50%;
+      content: "";
+      box-shadow: 0 0 0 48px rgb(169 197 255 / 3%), 0 0 0 96px rgb(169 197 255 / 3%);
+      pointer-events: none;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 760px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--mint);
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      content: "";
+    }
+
+    h1 {
+      max-width: 780px;
+      margin: 20px 0 18px;
+      font-size: clamp(2.5rem, 6vw, 4.8rem);
+      line-height: 1.05;
+      letter-spacing: -.055em;
+    }
+
+    .hero p {
+      max-width: 650px;
+      margin: 0;
+      color: #c5d0df;
+      font-size: clamp(1.05rem, 2vw, 1.22rem);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    .button {
+      display: inline-flex;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform .18s ease, background-color .18s ease;
+    }
+
+    .button:hover {
+      transform: translateY(-2px);
+    }
+
+    .button-primary {
+      background: var(--mint);
+      color: #10251f;
+    }
+
+    .button-primary:hover {
+      background: #98efd8;
+    }
+
+    .button-secondary {
+      border-color: #506078;
+      color: #f5f8fc;
+    }
+
+    .button-secondary:hover {
+      background: rgb(255 255 255 / 8%);
+    }
+
+    main {
+      padding: 64px 0 76px;
+    }
+
+    .section-heading {
+      max-width: 700px;
+      margin-bottom: 26px;
+    }
+
+    .section-heading h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.7rem, 3vw, 2.25rem);
+      line-height: 1.2;
+      letter-spacing: -.035em;
+    }
+
+    .section-heading p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 70px;
+    }
+
+    .card {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      box-shadow: 0 8px 24px rgb(23 35 56 / 4%);
+    }
+
+    .card-number {
+      display: inline-grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      margin-bottom: 15px;
+      border-radius: 9px;
+      background: #e6f8f3;
+      color: #176f5b;
+      font-weight: 800;
+    }
+
+    .card h3 {
+      margin: 0 0 7px;
+      font-size: 1.08rem;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: .96rem;
+    }
+
+    .comparison {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 70px;
+    }
+
+    .method {
+      overflow: hidden;
+      padding: 0;
+    }
+
+    .method-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--line);
+      background: #f9fbfd;
+    }
+
+    .method-header span {
+      color: #247a68;
+      font-size: .75rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .method-header h3 {
+      margin: 4px 0 0;
+      font-size: 1.35rem;
+    }
+
+    .method-body {
+      padding: 22px 24px 24px;
+    }
+
+    .method-body ul {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    .method-body li + li {
+      margin-top: 9px;
+    }
+
+    .code-panel {
+      overflow: hidden;
+      margin: 18px 0 0;
+      border: 1px solid #24344d;
+      border-radius: 10px;
+      background: var(--navy);
+      color: #e6edf7;
+    }
+
+    .code-label {
+      padding: 10px 16px;
+      border-bottom: 1px solid #2b3b55;
+      color: #aebdd1;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    pre {
+      overflow-x: auto;
+      margin: 0;
+      padding: 18px 20px;
+      font: .9rem/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .inline-code {
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--code);
+      color: #263b58;
+      font-size: .92em;
+    }
+
+    .caveat {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 16px;
+      align-items: start;
+      margin-top: 18px;
+      padding: 22px 24px;
+      border: 1px solid #d5e5fb;
+      border-radius: 10px;
+      background: #edf4ff;
+    }
+
+    .caveat-mark {
+      display: grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      border-radius: 50%;
+      background: #d8e7ff;
+      color: #224b8c;
+      font-weight: 800;
+    }
+
+    .caveat h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+    }
+
+    .caveat p {
+      margin: 0;
+      color: #4a5d78;
+      font-size: .95rem;
+    }
+
+    .footer {
+      padding: 26px 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 18px;
+    }
+
+    .footer a {
+      color: #355a8b;
+      font-weight: 650;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    @media (max-width: 720px) {
+      .nav {
+        min-height: 64px;
+      }
+
+      .nav-links {
+        gap: 14px;
+      }
+
+      .nav-links a {
+        font-size: .82rem;
+      }
+
+      .hero {
+        padding: 66px 0;
+      }
+
+      .metrics,
+      .comparison {
+        grid-template-columns: 1fr;
+      }
+
+      main {
+        padding-top: 48px;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .wrap {
+        width: min(100% - 28px, 1080px);
+      }
+
+      .nav {
+        flex-wrap: wrap;
+        padding: 14px 0;
+      }
+
+      .brand {
+        font-size: .9rem;
+      }
+
+      .nav-links {
+        width: 100%;
+        gap: 10px;
+        justify-content: space-between;
+      }
+
+      .nav-links a {
+        font-size: .76rem;
+      }
+
+      .card,
+      .method-header,
+      .method-body {
+        padding-right: 19px;
+        padding-left: 19px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav wrap" aria-label="Main navigation">
+      <a class="brand" href="#">OS LAB / THREADS &amp; PROCESSES</a>
+      <div class="nav-links">
+        <a href="#method">Method</a>
+        <a href="#run">Run it</a>
+        <a href="https://github.com/alok-rana10/Thread_vs_Process_Benchmark">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-content wrap">
+      <span class="eyebrow">Operating systems · C · Linux</span>
+      <h1>Threads or processes?<br>Measure the difference.</h1>
+      <p>
+        A command-line benchmark that compares creation duration,
+        communication and synchronization round-trip latency, and resident
+        memory using POSIX and Linux system interfaces.
+      </p>
+      <div class="actions">
+        <a class="button button-primary" href="#run">Build and run</a>
+        <a class="button button-secondary" href="https://github.com/alok-rana10/Thread_vs_Process_Benchmark">
+          View source on GitHub
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <section aria-labelledby="measures-title">
+      <div class="section-heading">
+        <h2 id="measures-title">Three measurements. One practical comparison.</h2>
+        <p>
+          Run benchmarks on your own Linux system and inspect its measurements.
+          The program does not ship with hard-coded benchmark results.
+        </p>
+      </div>
+      <div class="metrics">
+        <article class="card">
+          <span class="card-number">01</span>
+          <h3>Creation duration</h3>
+          <p>Times the parent-side <code class="inline-code">fork()</code> call and each
+            <code class="inline-code">pthread_create()</code> call with
+            <code class="inline-code">CLOCK_MONOTONIC</code>.</p>
+        </article>
+        <article class="card">
+          <span class="card-number">02</span>
+          <h3>Round-trip latency</h3>
+          <p>Measures a pipe request/response for processes and a
+            mutex/condition-variable ping-pong for threads.</p>
+        </article>
+        <article class="card">
+          <span class="card-number">03</span>
+          <h3>Resident memory</h3>
+          <p>Reads process RSS from <code class="inline-code">/proc</code> and reports
+            how the different memory readings should be interpreted.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="method" aria-labelledby="method-title">
+      <div class="section-heading">
+        <h2 id="method-title">How the benchmark works</h2>
+        <p>Both paths synchronize with live workers, collect resources, and report measurements from the current run.</p>
+      </div>
+      <div class="comparison">
+        <article class="card method">
+          <div class="method-header">
+            <span>Process path</span>
+            <h3><code>fork()</code> + pipes</h3>
+          </div>
+          <div class="method-body">
+            <ul>
+              <li>Creates multiple children and times each <code>fork()</code>.</li>
+              <li>Uses two one-way pipes for parent-to-child and child-to-parent bytes.</li>
+              <li>Samples each child’s <code>VmRSS</code> while it is alive.</li>
+              <li>Closes pipe ends and collects child status with <code>waitpid()</code>.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="card method">
+          <div class="method-header">
+            <span>Thread path</span>
+            <h3>pthreads + condition variables</h3>
+          </div>
+          <div class="method-body">
+            <ul>
+              <li>Creates workers and times each <code>pthread_create()</code>.</li>
+              <li>Uses a mutex and condition variables for request/response ping-pong.</li>
+              <li>Samples process RSS before and after the workers are ready.</li>
+              <li>Joins workers and destroys synchronization objects.</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="run" aria-labelledby="run-title">
+      <div class="section-heading">
+        <h2 id="run-title">Build and run on Linux</h2>
+        <p>Requires GCC, GNU Make, POSIX threads, and Linux <code>/proc</code>. Works on Ubuntu and WSL2. Pages hosts this project overview; it does not run the C benchmark.</p>
+      </div>
+      <div class="code-panel">
+        <div class="code-label">Ubuntu / WSL2 terminal</div>
+        <pre><code>sudo apt update
+sudo apt install build-essential
+        cd /path/to/Thread_vs_Process_Benchmark
+make
+./build/thread_vs_process_benchmark</code></pre>
+      </div>
+      <div class="caveat">
+        <span class="caveat-mark" aria-hidden="true">i</span>
+        <div>
+          <h3>Latency estimates are not context-switch timings</h3>
+          <p>
+            Pipe and condition-variable round trips include communication,
+            synchronization, scheduling, and other system overhead. Threads
+            share an address space, so their memory change is a rough
+            process-wide RSS estimate—not isolated per-thread memory.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <span>Comparative OS benchmark · C11 · Linux</span>
+      <div class="footer-links">
+        <a href="https://github.com/alok-rana10/Thread_vs_Process_Benchmark">Source</a>
+        <a href="README.md">Documentation</a>
+        <a href="LICENSE">MIT License</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
