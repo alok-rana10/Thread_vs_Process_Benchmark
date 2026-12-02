@@ -5,6 +5,13 @@ communication/synchronization round-trip latency, and resident memory usage.
 Measurements are produced by the system running the program; the project does
 not include sample or fabricated benchmark results.
 
+## Project site
+
+The static project overview is published with GitHub Pages at
+<https://alok-rana10.github.io/Thread_vs_Process_Benchmark/>. Pages hosts the
+documentation only; the C command-line benchmark must be built and run on Linux
+or WSL2.
+
 ## Requirements
 
 - Ubuntu, another Linux distribution, or WSL2 running Linux
@@ -56,21 +63,24 @@ configuration.
 
 ```text
 Thread_vs_Process_Benchmark/
+├── .gitignore
+├── LICENSE
+├── Makefile
+├── README.md
+├── index.html
 ├── include/
 │   ├── benchmark_utils.h
 │   ├── comparison.h
 │   ├── memory_monitor.h
 │   ├── process_benchmark.h
 │   └── thread_benchmark.h
-├── src/
+└── src/
 │   ├── benchmark_utils.c
 │   ├── comparison.c
 │   ├── main.c
 │   ├── memory_monitor.c
 │   ├── process_benchmark.c
-│   └── thread_benchmark.c
-├── Makefile
-└── README.md
+    └── thread_benchmark.c
 ```
 
 ## Measurements and interpretation
